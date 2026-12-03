@@ -15,7 +15,7 @@ jobs:
 
     steps:
       - name: Obtener el codigo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Validar configuracion de Docker Compose
         run: docker compose config --quiet
