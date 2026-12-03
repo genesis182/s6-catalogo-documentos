@@ -1,0 +1,39 @@
+services:
+  api:
+    build: ./api
+    environment:
+      PYTHONUNBUFFERED: "1"
+    networks:
+      - catalogo
+    restart: "on-failure:3"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:5000/health', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  frontend:
+    build: ./frontend
+    # Publica Nginx en el puerto 8080 del equipo local.
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
+    # Monta la configuración de Nginx en modo de solo lectura.
+    volumes:
+      - ./config/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    # Inicia el frontend cuando la API supera su comprobación de salud.
+    depends_on:
+      api:
+        condition: service_healthy
+    # Red compartida donde Nginx se comunica con Flask mediante api:5000.
+    networks:
+      - catalogo
+    restart: "on-failure:3"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+networks:
+  catalogo:
+    driver: bridge

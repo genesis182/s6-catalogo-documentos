@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catálogo de documentos administrativos</title>
+  <style>
+    body {
+      margin: 0;
+      background: #eef2f6;
+      color: #183047;
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+
+    main {
+      max-width: 48rem;
+      margin: 3rem auto;
+      padding: 2rem;
+      background: white;
+      border-radius: 12px;
+    }
+
+    select {
+      padding: .4rem;
+      font: inherit;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: .75rem;
+      border-bottom: 1px solid #dbe3ea;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Catálogo de documentos administrativos</h1>
+    <p id="estado-api" role="status">Comprobando el estado de la API…</p>
+
+    <label for="categoria">Categoría</label>
+    <select id="categoria" disabled>
+      <option value="">Todas las categorías</option>
+    </select>
+
+    <p id="resultado" role="status">Cargando documentos…</p>
+
+    <table aria-label="Documentos administrativos">
+      <thead>
+        <tr>
+          <th scope="col">Documento</th>
+          <th scope="col">Categoría</th>
+          <th scope="col">Versión</th>
+        </tr>
+      </thead>
+      <tbody id="documentos"></tbody>
+    </table>
+  </main>
+
+  <script>
+    const filtro = document.querySelector("#categoria");
+    const tabla = document.querySelector("#documentos");
+    const resultado = document.querySelector("#resultado");
+    const estadoApi = document.querySelector("#estado-api");
+
+    async function obtenerJson(ruta) {
+      const respuesta = await fetch(ruta);
+      if (!respuesta.ok) {
+        throw new Error(`HTTP ${respuesta.status}`);
+      }
+      return respuesta.json();
+    }
+
+    async function comprobarApi() {
+      try {
+        const estado = await obtenerJson("/health");
+        estadoApi.textContent = estado.estado === "ok"
+          ? "API operativa"
+          : "La API informó un estado inesperado.";
+      } catch {
+        estadoApi.textContent = "No se pudo comprobar el estado de la API.";
+      }
+    }
+
+    async function cargarDocumentos(inicio = false) {
+      filtro.disabled = true;
+      resultado.textContent = "Cargando documentos…";
+      tabla.replaceChildren();
+
+      try {
+        const parametros = new URLSearchParams();
+        if (filtro.value) {
+          parametros.set("categoria", filtro.value);
+        }
+
+        const consulta = parametros.toString();
+        const ruta = consulta ? `/api/documentos?${consulta}` : "/api/documentos";
+        const documentos = await obtenerJson(ruta);
+
+        if (inicio) {
+          const categorias = new Set(documentos.map(documento => documento.categoria));
+          for (const categoria of [...categorias].sort()) {
+            filtro.add(new Option(categoria, categoria));
+          }
+        }
+
+        for (const documento of documentos) {
+          const fila = tabla.insertRow();
+          for (const dato of [documento.titulo, documento.categoria, documento.version]) {
+            fila.insertCell().textContent = dato;
+          }
+        }
+
+        resultado.textContent = documentos.length === 0
+          ? "No se encontraron documentos."
+          : `Documentos encontrados: ${documentos.length}`;
+      } catch {
+        resultado.textContent = "No se pudo cargar el catálogo.";
+      } finally {
+        filtro.disabled = false;
+      }
+    }
+
+    filtro.addEventListener("change", () => cargarDocumentos());
+    comprobarApi();
+    cargarDocumentos(true);
+  </script>
+</body>
+</html>
